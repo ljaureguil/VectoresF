@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signature Pad</title>
+  <style>
+    /* Container styling */
+    button {
+      border-radius: 6px;
+      padding: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .dvectores {
+    
+      width: 90%;
+      max-width: 90%;
+      height: 60%;
+      margin: 20px auto;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    /* The canvas drawing box */
+    .signature-pad-box {
+      border: 2px dashed #b5b5b5;
+      border-radius: 8px;
+      background-color: #fafafa;
+      cursor: crosshair;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      /* Prevents mobile scrolling while signing */
+    }
+
+    .cevsi {
+      border-style: solid;
+      width: 200px;
+      overflow: auto;
+      height: 15px;
+      background: rgba(0, 100, 100, .5);
+      margin: 10px;
+
+    }
+
+    /* Action buttons layout */
+    .signature-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .sig-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .clear-btn {
+      background-color: #e0e0e0;
+      color: #333;
+    }
+
+    .clear-btn:hover {
+      background-color: #d5d5d5;
+    }
+
+    .save-btn {
+      background-color: #0076ff;
+      color: white;
+    }
+
+    .save-btn:hover {
+      background-color: #0062d6;
+    }
+
+    body {
+
+      background: #f0f0f0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="deventos">
+    <button id="sadd" onclick="clrEvs()">Clear Evens(local/web)</button>
+    <button id="sadd" onclick="saveEvs()">Save Events(local/web)</button>
+    <button id="sadd" onclick="getFromWeb()">Get Events From Web</button>
+    <button id="sadd" onclick="addE()">Add event</button><span id="sang" class="cevsi">Angle</span>
+    <div id="dtags"></div>
+
+  </div>
+
+  <div class="dvectores">
+    <canvas id="canvas" class="signature-pad-box"></canvas>
+    <div class="signature-actions">
+      <button id="sig-clear" class="sig-btn clear-btn">Clear</button>
+      <button id="sig-save" class="sig-btn save-btn">Save Signature</button>
+    </div>
+  </div>
+
+  <script>
+    const link = 'https://api.jsonblob.com/01a26b9e-b168-7a77-ae1b-15b5a36cccd4'
+    loadDoc('https://raw.githubusercontent.com/ljaureguil/My-Library/refs/heads/master/MyLibmin.js', function (r) {
+
+      var sc = document.createElement("script");
+      sc.innerHTML = r;
+      document.head.appendChild(sc)
+
+    })
+
+    //  localStorage.removeItem("vectoresf")
+    var vectores = [];
+    var ol = localStorage.getItem("vectoresf");
+
+    if (ol === null) { vectores = []; localStorage.setItem("vectoresf", JSON.stringify(vectores)); }
+    else vectores = JSON.parse(ol);
+    //  alert(typeof vectores)
+
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const clearBtn = document.getElementById('sig-clear');
+    const saveBtn = document.getElementById('sig-save');
+    var pc = {}, evSelected = null, dist = 0;
+
+
+    let isDrawing = false, x = canvas.width / 2, y = canvas.height / 2, radius = 20;
+
+    // Fixes blurry lines on retina displays & handles fluid resizing
+    function setupCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      x = canvas.width / 2, y = canvas.height / 2, radius = 20;
+      //   alert(canvas.height)
+
+      if (x > y) dist = y * .9; else dist = x * .9;
+      dist = dist;
+      //     alert(dist)
+
+
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2, false);
+      ctx.fill();
+      ctx.stroke();
+      pc.x = x;
+      pc.y = y;
+      drawEvs()
+
+    }
+
+    // Control Buttons
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    saveBtn.addEventListener('click', () => {
+      // Exports signature as a standard PNG base64 string
+      const dataURL = canvas.toDataURL('image/png');
+      console.log('Your Signature Data URL:', dataURL);
+      alert('Signature Saved! (Check your developer console to see the exported image string)');
+    });
+
+    // Run setup on load and whenever window resizes
+    setupCanvas();
+    window.addEventListener('resize', setupCanvas);
+    function addE() {
+      var desc = prompt("Description:...");
+      var persentage = prompt("Percentage:...");
+      var angle = (Math.random() * 360).toFixed(1);//prompt("Angle:...") * 1;
+
+      var vector = { description: desc, percentage: persentage, angle: angle, color: getColor(min = 100, max = 360) }
+
+      if (desc != null && persentage != null) {
+        var path = new Path2D();
+        path.moveTo(0, 0);
+        var di = persentage * dist / 100; //alert(di)
+        var x = Math.cos(vector.angle * Math.PI / 180) * di;//vector.percentage;
+        var y = Math.sin(vector.angle * Math.PI / 180) * di;//vector.percentage;
+        vector.path = path;
+        vectores.push(vector);
+        var sp = document.createElement("span");
+        sp.ev = vector;
+        vector.parent = sp;
+        sp.onclick = function () {
+          isMouseDown = true;
+          //  alert(JSON.stringify(this.ev))
+          alert(this.ev)
+          evSelected = this.ev;
+        }
+        sp.textContent = desc + "  " + persentage + "  " + angle;
+        sp.setAttribute("class", "cevsi");
+        document.getElementById("deventos").appendChild(document.createElement("br"));
+        document.getElementById("deventos").appendChild(sp);
+
+        drawEvs();
+
+      }
+      // else return;
+
+    }
+
+    function crEvTag(vector) {
+
+      var sp = document.createElement("span");
+      sp.ev = vector;
+      vector.parent = sp;
+      sp.onclick = function () {
+        isMouseDown = true;
+        //     alert(JSON.stringify(this.ev))
+        alert(this.ev)
+        evSelected = this.ev;
+      }
+      sp.textContent = vector.description + "  " + vector.percentage + "  " + vector.angle;
+      sp.setAttribute("class", "cevsi");
+      dtags.appendChild(document.createElement("br"));
+      dtags.appendChild(sp);
+
+
+    }
+
+    ////////////..........................
+    function drawEvs() {
+      dtags.replaceChildren();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw the base circle once (moved outside the loop so transparency doesn't stack)
+      ctx.fillStyle = '#ff000033';
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 2.5;
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      vectores.forEach(v => {
+        if (v.parent === undefined || v.parent === null) {
+          //aqui2
+          crEvTag(v);
+        }
+        const rad = (v.angle * Math.PI) / 180;
+
+        // Azimuth unit vectors: 0° = Up (North), 90° = Right (East), 180° = Down, 270° = Left
+        const ux = Math.sin(rad);
+        const uy = -Math.cos(rad);
+
+        var di = v.percentage * dist / 100; //alert(di)
+        const len = di//v.percentage * dist / 100;// v.percentage * radius;
+
+        const endX = x + ux * len;
+        const endY = y + uy * len;
+        const color = v.color ?? '#000000';
+        const lineWidth = v.lineWidth ?? 2;
+
+        if (len > 0) {
+          const headLen = Math.min(12, len * 0.4);
+          const shaftEndX = endX - ux * (headLen * 0.7);
+          const shaftEndY = endY - uy * (headLen * 0.7);
+
+          // Shaft
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(shaftEndX, shaftEndY);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+
+          // Arrowhead
+          const dir = Math.atan2(uy, ux);
+          const spread = Math.PI / 7;
+          ctx.beginPath();
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - Math.cos(dir - spread) * headLen, endY - Math.sin(dir - spread) * headLen);
+          ctx.lineTo(endX - Math.cos(dir + spread) * headLen, endY - Math.sin(dir + spread) * headLen);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+
+
+        }
+
+        // Framed description
+        const label = (v.description ?? '').trim();
+        if (!label) return;
+
+        ctx.font = '12px sans-serif';
+        const padX = 6;
+        const padY = 4;
+        const textW = ctx.measureText(label).width;
+        const boxW = textW + padX * 2;
+        const boxH = 12 + padY * 2;
+
+        // Push the box center out so its edge clears the tip on every angle
+        const offset = 8 + Math.abs(ux) * (boxW / 2) + Math.abs(uy) * (boxH / 2);
+        const boxX = endX + ux * offset - boxW / 2;
+        const boxY = endY + uy * offset - boxH / 2;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 4);
+        ctx.fill();
+        ctx.stroke();
+        v.box = { x: boxX, y: boxY, w: boxW, h: boxH };
+
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, boxX + boxW / 2, boxY + boxH / 2);
+      });
+    }
+
+    // Helper function to calculate 0°–360° azimuth from center (pc.x, pc.y) to mouse
+    function getAzimuth(mouseX, mouseY) {
+      const dx = mouseX - pc.x;
+      const dy = mouseY - pc.y;
+      return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+    }
+
+    let isMouseDown = false;
+    evSelected = null;
+
+    canvas.addEventListener("mousedown", (e) => {
+      isDrawing = true;
+      isMouseDown = true;
+      evSelected = clicked(e);
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!isMouseDown) return; // Exit if mouse isn't held down
+
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const na = getAzimuth(mouseX, mouseY);
+      sang.textContent = na.toFixed(1) + '°,  x: ' + mouseX + " y: " + mouseY;
+
+
+      if (evSelected) {
+        evSelected.angle = na.toFixed(1);
+        drawEvs();
+        sang.textContent = evSelected.angle + '°';
+        evSelected.parent.textContent = evSelected.description + ', ' + evSelected.percentage + ', ' + evSelected.angle + '°';
+      }
+    });
+
+    // Listen on window in case the user releases the button outside the canvas
+    window.addEventListener('mouseup', () => {
+      isMouseDown = false;
+      evSelected = null; // Release the selected vector
+    });
+
+    function clicked(event) {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = event.clientX - rect.left;
+      const mouseY = event.clientY - rect.top;
+
+      for (const v of vectores) {
+        if (v.box && mouseX >= v.box.x && mouseX <= v.box.x + v.box.w &&
+          mouseY >= v.box.y && mouseY <= v.box.y + v.box.h) {
+          v.angle = getAzimuth(mouseX, mouseY);
+          return v;
+        }
+      }
+      return null;
+    }
+
+
+
+    function getColor(min = 0, max = 255) {
+      let lo = Number(min);
+      let hi = Number(max);
+      var n = hi - lo;
+      if (lo > hi) n = lo - hi; //[lo, hi] = [hi, lo];
+      var r = (Math.random() * n).toFixed(0);
+      var g = Math.random() * n;
+      var b = Math.random() * n;
+
+      return `rgb(${r}, ${g}, ${b})`;;
+
+    }
+
+    function saveEvs() {
+      alert(vectores)
+      alert(vectores[0].parent);
+      vectores.forEach((e) => { e.parent = null })
+      //  alert(JSON.stringify(vectores));
+
+      localStorage.setItem("vectoresf", JSON.stringify(vectores))
+      if (confirm("Do you want to sen vectores to Web?\n\nAll event will be replaced.")) UpdateJson(link, vectores, function () { alert("all done...") })
+    }
+
+    function loadDoc(url, callback) {
+      var xhttp = new XMLHttpRequest();
+      xhttp.open("GET", url, false);
+      xhttp.send();
+      callback(xhttp.responseText);
+
+    }
+
+    function getFromWeb() {
+      GetJson(link, function (r) {
+        vectores = r;
+        if (confirm("Do you want to replace Local events with Web events?")) {
+          localStorage.setItem("vectoresf", JSON.stringify(vectores))
+          alert("all done, web events were saved to local events")
+        }
+        drawEvs();
+      })
+    }
+
+    function clrEvs() {
+
+      if (confirm("Do you want to clear local events? (all events will be deleted)")) localStorage.removeItem("vectoresf");
+      if (confirm("do you want to delete Web Events? (all web events will be deleted)")) UpdateJson(link, [], function () { alert("all web events have been deleted...") })
+      alert("app will restart");
+      window.location.reload();
+    }
+
+
+  </script>
+
+</body>
+
+</html>
