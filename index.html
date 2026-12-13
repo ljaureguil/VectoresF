@@ -72,14 +72,6 @@
       background-color: #d5d5d5;
     }
 
-    .save-btn {
-      background-color: #0076ff;
-      color: white;
-    }
-
-    .save-btn:hover {
-      background-color: #0062d6;
-    }
 
     body {
 
@@ -107,8 +99,7 @@
       <span id="resnum"></span>
     </div>
     <div class="signature-actions">
-      <button id="sig-clear" class="sig-btn clear-btn">Clear</button>
-      <button id="sig-save" class="sig-btn save-btn">Save Signature</button>
+
     </div>
   </div>
 
@@ -133,8 +124,7 @@
 
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const clearBtn = document.getElementById('sig-clear');
-    const saveBtn = document.getElementById('sig-save');
+
     var pc = {}, evSelected = null, dist = 0;
 
 
@@ -170,17 +160,6 @@
 
     }
 
-    // Control Buttons
-    clearBtn.addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    });
-
-    saveBtn.addEventListener('click', () => {
-      // Exports signature as a standard PNG base64 string
-      const dataURL = canvas.toDataURL('image/png');
-      console.log('Your Signature Data URL:', dataURL);
-      alert('Signature Saved! (Check your developer console to see the exported image string)');
-    });
 
     // Run setup on load and whenever window resizes
     setupCanvas();
@@ -409,7 +388,61 @@
       return null;
     }
 
+    //////////////////////////////
 
+    // Helper to safely extract clientX and clientY from either mouse or touch events
+    function getPointerCoords(e) {
+      const point = e.touches ? e.touches[0] : e;
+      return {
+        clientX: point.clientX,
+        clientY: point.clientY
+      };
+    }
+
+    // 1. Touch Start (replaces mousedown)
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.cancelable) e.preventDefault(); // Stops screen scrolling/zooming on tap
+
+      isDrawing = true;
+      isMouseDown = true;
+
+      // Pass normalized coordinates so clicked() works without changes
+      evSelected = clicked(getPointerCoords(e));
+    }, { passive: false });
+
+    // 2. Touch Move (replaces mousemove)
+    canvas.addEventListener("touchmove", (e) => {
+      if (!isMouseDown) return;
+      if (e.cancelable) e.preventDefault(); // Prevents page from scrolling while dragging
+
+      const { clientX, clientY } = getPointerCoords(e);
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = clientX - rect.left;
+      const mouseY = clientY - rect.top;
+
+      const na = getAzimuth(mouseX, mouseY);
+      sang.textContent = na.toFixed(1) + '°, x: ' + mouseX + " y: " + mouseY;
+
+      if (evSelected) {
+        evSelected.angle = na.toFixed(1);
+        drawEvs();
+        sang.textContent = evSelected.angle + '°';
+        evSelected.parent.textContent = evSelected.description + ', ' + evSelected.percentage + ', ' + evSelected.angle + '°';
+      }
+    }, { passive: false });
+
+    // 3. Touch End & Cancel (replaces mouseup)
+    function handleTouchEnd() {
+      isDrawing = false;
+      isMouseDown = false;
+      evSelected = null;
+    }
+
+    canvas.addEventListener("touchend", handleTouchEnd);
+    canvas.addEventListener("touchcancel", handleTouchEnd);
+
+
+    /////////////////////////////////
 
     function getColor(min = 0, max = 255) {
       let lo = Number(min);
