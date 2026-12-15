@@ -157,6 +157,7 @@
       pc.x = x;
       pc.y = y;
       drawEvs()
+     
 
     }
 
@@ -324,6 +325,9 @@
       var az = getAzimuthBase(acx, acy)
       resnum.textContent = "Resulting vector force = " + re.toFixed(2) + " ... Azimuth = " + az.toFixed(2);
 
+  drawAzimuthArrow(ctx, pc.x, pc.y, re, az, { color: '#0000ff', lineWidth: 3, headLength: 16 });
+  drawAzimuthArrow(ctx, pc.x, pc.y, re, az-180, { color: 'rgba( 0,255, 0, 0.18)', lineWidth: 3, headLength: 16, dash: [5, 5] });
+  
     }
 
     function getAzimuthBase(x, y) {
@@ -493,6 +497,72 @@
       alert("app will restart");
       window.location.reload();
     }
+
+    /**
+ * Draws an arrow on an HTML5 Canvas using azimuth and length.
+ * @param {CanvasRenderingContext2D} ctx - Canvas 2D rendering context
+ * @param {number} startX - Starting X coordinate
+ * @param {number} startY - Starting Y coordinate
+ * @param {number} length - Length of the arrow in pixels
+ * @param {number} azimuthDeg - Clockwise angle in degrees (0 = Up/North, 90 = Right/East)
+ * @param {object} [options] - Optional styling parameters
+ */
+/**
+ * Draws an arrow on an HTML5 Canvas with independent shaft and arrowhead colors.
+ * Accepts both CSS strings ("#ff0000") and numeric hex values (0xff0000).
+ */
+function drawAzimuthArrow(ctx, startX, startY, length, azimuthDeg, options = {}) {
+  const {
+    color = "#000000",
+    headColor = 0xff0000, // Defaults to red (0xff0000)
+    lineWidth = 2,
+    headLength = 12,
+    headAngleDeg = 30
+  } = options;
+
+  // Helper to convert numeric hex (e.g., 0xff0000) to CSS hex string ("#ff0000")
+  const toCssColor = (c) =>
+    typeof c === "number" ? `#${c.toString(16).padStart(6, "0")}` : c;
+
+  const rad = ((azimuthDeg - 90) * Math.PI) / 180;
+  const headRad = (headAngleDeg * Math.PI) / 180;
+
+  const endX = startX + length * Math.cos(rad);
+  const endY = startY + length * Math.sin(rad);
+
+  ctx.save();
+
+  // 1. Draw the shaft
+  ctx.strokeStyle = toCssColor(color);
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "round";
+  if(options.dash) ctx.setLineDash(options.dash);
+  else ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+
+  // 2. Draw the arrowhead using headColor
+  ctx.fillStyle = toCssColor(headColor);
+  ctx.beginPath();
+  ctx.moveTo(endX, endY);
+  ctx.lineTo(
+    endX - headLength * Math.cos(rad - headRad),
+    endY - headLength * Math.sin(rad - headRad)
+  );
+  ctx.lineTo(
+    endX - headLength * Math.cos(rad + headRad),
+    endY - headLength * Math.sin(rad + headRad)
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+    
 
 
   </script>
